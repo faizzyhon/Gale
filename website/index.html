@@ -45,6 +45,21 @@
     </div>
     <p class="hero-meta" id="dl-meta">Version 0.7.1 · Windows, macOS, Linux · MIT License</p>
     <ul class="checks"><li>Free and open source</li><li>No ads, no account, no tracking</li><li>Also on Android</li></ul>
+    <div class="ext-hero">
+      <span class="ext-hero-label">Browser extensions</span>
+      <div class="ext-buttons">
+        <a class="ext-btn" href="https://chromewebstore.google.com/detail/gale-download-manager/kfmdfhbfgkbndoaobbbmedccdddjjgmm?pli=1" target="_blank" rel="noopener">
+          <img class="ext-icon" src="assets/img/chrome.svg" alt="" width="24" height="24">
+          <span class="ext-text"><strong>Chrome</strong><small>Chrome Web Store · Edge · Brave</small></span>
+          <svg class="ext-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+        </a>
+        <a class="ext-btn" href="https://addons.mozilla.org/en-US/firefox/addon/gale-download-manager/" target="_blank" rel="noopener">
+          <img class="ext-icon" src="assets/img/firefox.svg" alt="" width="24" height="24">
+          <span class="ext-text"><strong>Firefox</strong><small>Firefox Add-ons</small></span>
+          <svg class="ext-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+        </a>
+      </div>
+    </div>
     <figure class="hero-shot"><img class="main-shot" src="assets/img/downloads-list.webp" alt="Gale&#x27;s main window with downloads in progress and finished" width="1280" height="800" loading="lazy" loading="eager"></figure>
     
     <dl class="stats">
@@ -188,9 +203,27 @@
       </div>
     </div>
     <div class="cards2">
-      <div class="card">
-        <h3>Browser extension</h3>
-        <p class="muted">Install the app first, then the extension. <a href="https://github.com/faizzyhon/Gale/releases/download/v0.7.1/Gale-Chrome-Extension-0.7.1.zip">Chrome, Edge, Brave</a> · <a href="https://github.com/faizzyhon/Gale/releases/download/v0.7.1/Gale-Firefox-Extension-0.7.1.zip">Firefox</a> · <a href="#guide">how to install</a></p>
+      <div class="card ext-card">
+        <div class="ext-card-head">
+          <h3>Browser extensions</h3>
+          <p class="muted">Install the desktop app first, then add the extension for your browser.</p>
+        </div>
+        <div class="ext-buttons">
+          <a class="ext-btn" href="https://chromewebstore.google.com/detail/gale-download-manager/kfmdfhbfgkbndoaobbbmedccdddjjgmm?pli=1" target="_blank" rel="noopener">
+            <img class="ext-icon" src="assets/img/chrome.svg" alt="" width="24" height="24">
+            <span class="ext-text"><strong>Chrome</strong><small>Chrome Web Store · Edge · Brave</small></span>
+            <svg class="ext-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+          </a>
+          <a class="ext-btn" href="https://addons.mozilla.org/en-US/firefox/addon/gale-download-manager/" target="_blank" rel="noopener">
+            <img class="ext-icon" src="assets/img/firefox.svg" alt="" width="24" height="24">
+            <span class="ext-text"><strong>Firefox</strong><small>Firefox Add-ons</small></span>
+            <svg class="ext-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+          </a>
+        </div>
+        <div class="ext-card-foot">
+          <a href="https://github.com/faizzyhon/Gale/releases/download/v0.7.1/Gale_Setup_0.7.1.exe" data-dl-app><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span>Download Gale 0.7.1</span></a>
+          <a href="#guide">Setup instructions →</a>
+        </div>
       </div>
       <div class="card">
         <h3>Check your download</h3>
@@ -249,16 +282,14 @@
       </div>
       <div class="tab-panel" data-panel="chrome">
         <ol class="steps">
-          <li><div><b>Get the extension</b><p class="muted">On Windows it's already in Gale's folder (Start menu → Gale → <i>Install browser extension</i>). On macOS and Linux unzip <a href="https://github.com/faizzyhon/Gale/releases/download/v0.7.1/Gale-Chrome-Extension-0.7.1.zip">Gale-Chrome-Extension-0.7.1.zip</a>.</p></div></li>
-          <li><div><b>Load it</b><p class="muted">Open <code>chrome://extensions</code> (or <code>edge://extensions</code>), turn on <b>Developer mode</b>, click <b>Load unpacked</b> and pick the folder.</p></div></li>
-          <li><div><b>Check it says Connected</b><p class="muted">Click the Gale icon in the toolbar. Start Gale once before the browser so it can register itself.</p></div></li>
+          <li><div><b>Install Gale</b><p class="muted">Add <a href="https://chromewebstore.google.com/detail/gale-download-manager/kfmdfhbfgkbndoaobbbmedccdddjjgmm?pli=1">Gale from the Chrome Web Store</a>. It also works in Edge and Brave.</p></div></li>
+          <li><div><b>Connect to Gale</b><p class="muted">Start Gale, then click its icon in the toolbar. It should say <b>Connected</b>.</p></div></li>
         </ol>
       </div>
       <div class="tab-panel" data-panel="firefox" hidden>
         <ol class="steps">
-          <li><div><b>Download Gale-Firefox-Extension-0.7.1.zip</b><p class="muted">Firefox 142 or later. Start Gale once first: it registers its helper with Firefox.</p></div></li>
-          <li><div><b>Load it</b><p class="muted">Open <code>about:debugging#/runtime/this-firefox</code>, click <b>Load Temporary Add-on</b> and pick the zip. Firefox keeps it until it restarts; a signed version for addons.mozilla.org is on the way.</p></div></li>
-          <li><div><b>Allow it on all sites</b><p class="muted">In <code>about:addons</code> → Gale → <b>Permissions</b>, turn on access to all websites so it can catch downloads.</p></div></li>
+          <li><div><b>Install Gale</b><p class="muted">Add <a href="https://addons.mozilla.org/en-US/firefox/addon/gale-download-manager/">Gale from Firefox Add-ons</a> and approve the requested permissions.</p></div></li>
+          <li><div><b>Check it says Connected</b><p class="muted">Start Gale, then click the Gale icon in the Firefox toolbar to check its connection.</p></div></li>
         </ol>
       </div>
     </div>
