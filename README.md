@@ -2,6 +2,18 @@
 
 # Gale Download Manager
 
+[![License: MIT](https://img.shields.io/github/license/faizzyhon/Gale)](LICENSE) [![Latest release](https://img.shields.io/github/v/release/faizzyhon/Gale)](https://github.com/faizzyhon/Gale/releases/latest) [![GitHub stars](https://img.shields.io/github/stars/faizzyhon/Gale)](https://github.com/faizzyhon/Gale/stargazers)
+
+[Website](https://gale.faizzyhon.com) | [Chrome Web Store](https://chromewebstore.google.com/detail/gale-download-manager/kfmdfhbfgkbndoaobbmedccdddjjgmm) | [Product Hunt](https://www.producthunt.com/products/gale-download-manager?launch=gale-download-manager) | [Download the latest release](https://github.com/faizzyhon/Gale/releases/latest)
+
+## Why Gale
+
+- **32 parallel connections**: split one download across up to 32 connections on several networks at once.
+- **Crash-resume**: close Gale, restart your PC or lose power - downloads resume instead of starting over.
+- **Torrents built in**: magnet links and .torrent files with DHT, trackers and multi-file torrents.
+- **Queues and scheduling**: queue downloads, set priorities and speed limits, and schedule them for later.
+- **No ads, no account**: free and open source (MIT), with nothing to sign up for
+
 Free, open-source download manager for Windows, Linux and macOS, with an extension for Chrome, Edge, Brave and Firefox.
 Developed by **Muhammad Faizan** — [faizzyhon.com](https://faizzyhon.com) · [GitHub](https://github.com/faizzyhon) · [LinkedIn](https://www.linkedin.com/in/faizzyhon/)
 
@@ -10,7 +22,7 @@ Tauri 2 + React 19 UI. Architecture: [`docs/architecture/ARCHITECTURE.md`](docs/
 
 ## Install (Windows 11)
 
-1. Run `Gale_Setup_0.7.1.exe` (or `Gale_0.7.1_x64.msi`) and approve the administrator prompt. The setup also installs
+1. Run [Gale_Setup_0.7.1.exe](https://github.com/faizzyhon/Gale/releases/latest) (or `Gale_0.7.1_x64.msi`) and approve the administrator prompt. The setup also installs
    Microsoft Edge WebView2 Runtime if the PC lacks it. Gale installs to `C:\Program Files\Gale` for all users.
    Running a newer (or the same) installer updates Gale in place; an older per-user Gale is removed automatically and your download list is kept.
    The build isn't code-signed yet, so SmartScreen may say "Windows protected your PC": choose **More info → Run anyway**.
@@ -30,7 +42,7 @@ the old version and restarts Gale. Turn the check off in Settings → General.
 
 ## Install (Linux and macOS)
 
-- Debian/Ubuntu: `sudo apt install ./Gale_0.7.1_amd64.deb`. Fedora/openSUSE: `sudo dnf install ./Gale_0.7.1_x86_64.rpm`.
+- Debian/Ubuntu: download [Gale_0.7.1_amd64.deb](https://github.com/faizzyhon/Gale/releases/latest), then `sudo apt install ./Gale_0.7.1_amd64.deb`. Fedora/openSUSE: `sudo dnf install ./Gale_0.7.1_x86_64.rpm`.
   Install `ffmpeg` from your distribution for video downloads; Gale fetches yt-dlp itself on first use.
 - macOS 11 or later: open `Gale_0.7.1_universal.dmg` and drag Gale to Applications. The app is not notarized, so
   the first start needs right-click → **Open**. Install FFmpeg with `brew install ffmpeg` for video downloads.
@@ -40,6 +52,14 @@ the old version and restarts Gale. Turn the check off in Settings → General.
   Add-on**. Gale registers its helper with Firefox when it starts.
 
 On Linux and macOS the update bar opens the release page; install the new package the same way as above.
+
+## Screenshots
+
+![Gale dashboard](website/assets/img/dashboard.webp)
+
+![Downloads list](website/assets/img/downloads-list.webp)
+
+![Add download](website/assets/img/add-download.webp)
 
 ## Features
 
