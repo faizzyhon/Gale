@@ -88,6 +88,11 @@ pub struct MediaPayload {
     pub url: String,
     #[serde(default)]
     pub title: Option<String>,
+    /// The browser's cookies for the page, for sites that only show videos to signed-in visitors.
+    #[serde(default)]
+    pub cookies: Option<String>,
+    #[serde(default)]
+    pub user_agent: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -101,6 +106,10 @@ pub struct MediaDownloadPayload {
     pub kind: String,
     #[serde(default)]
     pub estimated_size: Option<u64>,
+    #[serde(default)]
+    pub cookies: Option<String>,
+    #[serde(default)]
+    pub user_agent: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -200,10 +209,14 @@ impl Request {
             Command::AddMedia(m) | Command::ProbeMedia(m) => {
                 check_web_url(&m.url)?;
                 check_len("title", &m.title, 1024)?;
+                check_len("cookies", &m.cookies, 64 * 1024)?;
+                check_len("userAgent", &m.user_agent, 1024)?;
             }
             Command::DownloadMedia(m) => {
                 check_web_url(&m.url)?;
                 check_len("title", &m.title, 1024)?;
+                check_len("cookies", &m.cookies, 64 * 1024)?;
+                check_len("userAgent", &m.user_agent, 1024)?;
                 if !["hls", "dash", "video", "audio"].contains(&m.kind.as_str()) {
                     return Err(Error::InvalidState("unknown media kind".into()));
                 }

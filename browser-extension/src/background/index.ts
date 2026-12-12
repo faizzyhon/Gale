@@ -32,7 +32,7 @@ function probeFormats(url: string, title?: string) {
   const reply = (async () => {
     const saved = (await chrome.storage.session.get(key))[key] as { at: number; reply: NativeResponse } | undefined;
     if (saved && now - saved.at < FORMAT_TTL) return saved.reply;
-    const r = await native("probe_media", { url, title: title || undefined });
+    const r = await native("probe_media", { url, title: title || undefined, ...(await pageSignIn(url)) });
     if (r.ok) void chrome.storage.session.set({ [key]: { at: Date.now(), reply: r } }).catch(() => {}); // quota: just not kept
     else formatCache.delete(url); // retry failures next time
     return r;
@@ -75,6 +75,12 @@ async function cookieHeader(url: string): Promise<string | undefined> {
   } catch {
     return undefined;
   }
+}
+
+/** The visitor's sign-in for a video page (Instagram, Facebook, X and others show videos only when signed in). */
+async function pageSignIn(url: string) {
+  const s = await loadSettings();
+  return { cookies: s.sendCookies ? await cookieHeader(url) : undefined, userAgent: navigator.userAgent };
 }
 
 async function sendDownload(url: string, opts: { filename?: string; referrer?: string; pageUrl?: string; size?: number; mime?: string; silent: boolean; enqueue?: boolean }) {
@@ -179,7 +185,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       break;
     }
     case MENU.pageVideo:
-      if (tab?.url && !mediaBlocked(tab.url)) await native("add_media", { url: tab.url, title: tab.title || undefined });
+      if (tab?.url && !mediaBlocked(tab.url)) await native("add_media", { url: tab.url, title: tab.title || undefined, ...(await pageSignIn(tab.url)) });
       break;
     case MENU.copy: {
       const u = info.linkUrl ?? info.srcUrl;
@@ -260,7 +266,7 @@ chrome.runtime.onMessage.addListener((msg: WorkerMessage, sender, reply) => {
       case "download-page-video":
         if (mediaBlocked(sender.tab?.url)) return { ok: false, error: { code: "unsupported", message: "Not available on this site." } };
         // Gale reads the page with yt-dlp and lets the user pick a quality (HLS/DASH, YouTube, …).
-        return sender.tab?.url ? native("add_media", { url: sender.tab.url, title: sender.tab.title || undefined }) : { ok: false };
+        return sender.tab?.url ? native("add_media", { url: sender.tab.url, title: sender.tab.title || undefined, ...(await pageSignIn(sender.tab.url)) }) : { ok: false };
       case "media-formats": {
         const url = sender.tab?.url;
         if (!url || mediaBlocked(url)) return { ok: false, error: { code: "unsupported", message: "Not available on this site." } };
@@ -269,7 +275,7 @@ chrome.runtime.onMessage.addListener((msg: WorkerMessage, sender, reply) => {
       case "download-media-format": {
         const url = sender.tab?.url;
         if (!url || mediaBlocked(url)) return { ok: false, error: { code: "unsupported", message: "Not available on this site." } };
-        return native("download_media", { url, title: msg.title || undefined, choice: msg.choice, kind: msg.kind, estimatedSize: msg.estimatedSize ?? undefined });
+        return native("download_media", { url, title: msg.title || undefined, choice: msg.choice, kind: msg.kind, estimatedSize: msg.estimatedSize ?? undefined, ...(await pageSignIn(url)) });
       }
       case "add-magnet": {
         const page = sender.tab?.url ?? "";

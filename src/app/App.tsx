@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { DownloadTable } from "../components/DownloadTable";
 import { MediaDialog } from "../components/MediaDialog";
 import { UpdateBanner } from "../components/UpdateBanner";
-import { AddUrlDialog, BatchDialog, PropertiesDialog, RemoveDialog, ShutdownDialog } from "../components/dialogs";
+import { AddUrlDialog, BatchDialog, PropertiesDialog, RemoveDialog, ShutdownDialog, VIDEO_PAGE } from "../components/dialogs";
 import { Toasts } from "../components/ui";
 import { useDownloadActions } from "../hooks/useDownloadActions";
 import { Shell } from "../layouts/Shell";
@@ -75,7 +75,9 @@ export function App() {
   useEffect(() => {
     const links = (text: string) => text.split(/\s+/).filter((t) => /^(https?:\/\/|magnet:\?)\S+$/i.test(t));
     const take = (urls: string[]) => {
-      if (urls.length === 1) {
+      if (urls.length === 1 && VIDEO_PAGE.test(urls[0]!)) {
+        setVideo({ url: urls[0]! }); // a video page goes straight to the quality picker
+      } else if (urls.length === 1) {
         setAddUrl(urls[0]!);
         setAdding(true);
       } else if (urls.length > 1) {

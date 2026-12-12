@@ -160,13 +160,29 @@ btn.addEventListener("click", async () => {
       if (!r.ok) note(r.error?.message ?? "Gale did not accept the download.");
     });
   }
+  // Players that build the whole file in the page (WhatsApp Web status, many chat and social sites) give the
+  // <video> a blob: address that only this page can read. Gale can't fetch it, so the browser saves it here.
+  // Streaming players (MediaSource) also use blob: addresses but can't be read this way: those go to the quality menu.
+  const pageFile = src.startsWith("blob:") && !el.mediaKeys ? await fetch(src).then((r) => r.blob()).catch(() => null) : null;
+  if (pageFile && pageFile.size > 0) {
+    const ext = pageFile.type.split("/")[1]?.split(";")[0] || (el instanceof HTMLVideoElement ? "mp4" : "m4a");
+    row(`${ext.toUpperCase()} · ${quality ? `${quality} · ` : ""}${fmt(pageFile.size)}`, "Save", async (b) => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(pageFile);
+      a.download = `${(document.title || location.hostname).replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 100) || "video"}.${ext}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+      b.textContent = "Saved";
+      note("Saved by your browser to its Downloads folder.");
+    });
+  }
   if (!host.isConnected) return; // orphaned: nothing can be sent from this copy
   const r = btn.getBoundingClientRect();
   panel.style.top = `${r.bottom + 6}px`;
   panel.style.left = `${Math.max(8, r.right - 340)}px`;
   panel.style.display = "block";
   // Streamed (HLS/DASH), MSE blob: players and sites like YouTube: Gale lists the qualities right here.
-  if (direct.length === 0 || isPlaylist || items.some((m) => m.kind === "stream") || src.startsWith("blob:")) await qualityMenu();
+  if (!pageFile && (direct.length === 0 || isPlaylist || items.some((m) => m.kind === "stream") || src.startsWith("blob:"))) await qualityMenu();
 });
 
 type Formats = { ok: boolean; result?: { title: string; isLive: boolean; drmOnly: boolean; options: QualityOption[] }; error?: { code: string; message: string } };

@@ -16,6 +16,7 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
 use tokio_util::sync::CancellationToken;
 
+use crate::engine::RequestHeaders;
 use crate::{Error, Result};
 
 const EXE: &str = if cfg!(windows) { ".exe" } else { "" };
@@ -146,14 +147,89 @@ async fn run_capture(exe: &Path, args: &[&str], timeout: Duration) -> Result<Str
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-/// yt-dlp's own message, without its "ERROR: [extractor] id:" prefix noise.
+/// yt-dlp's own message, without its "ERROR: [extractor] id:" prefix noise. Sign-in walls get a plain hint,
+/// since yt-dlp's own text tells people to pass options they can't pass here.
 fn last_error(stderr: &str) -> String {
-    stderr
+    let msg = stderr
         .lines()
         .rev()
         .find(|l| l.starts_with("ERROR:"))
         .map(|l| l.trim_start_matches("ERROR:").trim().to_string())
-        .unwrap_or_else(|| stderr.lines().last().unwrap_or("media tool failed").trim().to_string())
+        .unwrap_or_else(|| stderr.lines().last().unwrap_or("media tool failed").trim().to_string());
+    let lower = msg.to_ascii_lowercase();
+    if ["login", "log in", "sign in", "cookies", "rate-limit", "private", "not available"].iter().any(|k| lower.contains(k)) {
+        return format!(
+            "This site needs you to be signed in. Open the video in your browser while signed in and use Gale's Download button there. ({})",
+            msg.split(". Use --cookies").next().unwrap_or(&msg).trim_end_matches('.')
+        );
+    }
+    msg
+}
+
+/// Netscape cookies.txt for yt-dlp, made from the browser's Cookie header for `url`. The extension only has
+/// name=value pairs, so they are scoped to the page's site and its subdomains (www. dropped). Expiry is a day
+/// ahead because yt-dlp skips session cookies.
+pub fn netscape_cookies(url: &url::Url, cookie_header: &str, now_unix: u64) -> String {
+    let host = url.host_str().unwrap_or_default();
+    let domain = format!(".{}", host.strip_prefix("www.").unwrap_or(host));
+    let secure = if url.scheme() == "https" { "TRUE" } else { "FALSE" };
+    let mut out = String::from("# Netscape HTTP Cookie File\n");
+    for pair in cookie_header.split(';') {
+        if let Some((k, v)) = pair.trim().split_once('=') {
+            let (k, v) = (k.trim(), v.trim());
+            if !k.is_empty() && !k.contains(['\t', '\n', '\r']) && !v.contains(['\t', '\n', '\r']) {
+                out.push_str(&format!("{domain}\tTRUE\t/\t{secure}\t{}\t{k}\t{v}\n", now_unix + 86_400));
+            }
+        }
+    }
+    out
+}
+
+/// Browser sign-in for one yt-dlp run. The cookie file sits in a private folder and is deleted when this is dropped.
+struct SignIn {
+    args: Vec<String>,
+    file: Option<PathBuf>,
+}
+
+impl SignIn {
+    fn new(dir: &Path, url: &url::Url, headers: &RequestHeaders) -> Result<Self> {
+        let mut args = Vec::new();
+        let mut file = None;
+        for (k, v) in &headers.0 {
+            match k.to_ascii_lowercase().as_str() {
+                "user-agent" => args.extend(["--user-agent".into(), v.clone()]),
+                "referer" => args.extend(["--referer".into(), v.clone()]),
+                "cookie" if !v.is_empty() => {
+                    std::fs::create_dir_all(dir)?;
+                    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+                    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let path = dir.join(format!("cookies-{}-{n}.txt", std::process::id()));
+                    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+                    write_private(&path, netscape_cookies(url, v, now).as_bytes())?;
+                    args.extend(["--cookies".into(), path.display().to_string()]);
+                    file = Some(path);
+                }
+                _ => {}
+            }
+        }
+        Ok(Self { args, file })
+    }
+}
+
+impl Drop for SignIn {
+    fn drop(&mut self) {
+        if let Some(f) = &self.file {
+            let _ = std::fs::remove_file(f);
+        }
+    }
+}
+
+fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    std::io::Write::write_all(&mut o.open(path)?, bytes)
 }
 
 /// Stops yt-dlp and any FFmpeg it started.
@@ -425,11 +501,14 @@ impl MediaNet {
     }
 }
 
-pub async fn extract(tools: &MediaTools, url: &url::Url, net: &MediaNet) -> Result<MediaInfo> {
+/// `scratch` is a private folder for the temporary cookie file.
+pub async fn extract(tools: &MediaTools, url: &url::Url, net: &MediaNet, headers: &RequestHeaders, scratch: &Path) -> Result<MediaInfo> {
+    let sign_in = SignIn::new(scratch, url, headers)?;
     let mut c = command(&tools.ytdlp);
     net.apply(&mut c);
     c.args(["--no-config", "--no-playlist", "--no-warnings", "-J", "--socket-timeout"])
         .arg(net.timeout_secs.max(5).to_string())
+        .args(&sign_in.args)
         .arg("--")
         .arg(url.as_str()); // after "--": a URL can never be read as an option
     let out = tokio::time::timeout(Duration::from_secs(120), c.output())
@@ -464,6 +543,8 @@ pub struct MediaJob {
     pub expected_bytes: Option<u64>,
     pub net: MediaNet,
     pub extras: MediaExtras,
+    /// Cookies, referrer and user agent from the browser, for sites that need a signed-in visitor.
+    pub headers: RequestHeaders,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -574,8 +655,10 @@ pub async fn download(
 ) -> Result<MediaOutcome> {
     tokio::fs::create_dir_all(&job.save_dir).await?;
     tokio::fs::create_dir_all(&job.work_dir).await?;
+    let sign_in = SignIn::new(&job.work_dir, &job.url, &job.headers)?;
     let mut c = command(&tools.ytdlp);
     job.net.apply(&mut c);
+    c.args(&sign_in.args);
     c.args(["--no-config", "--no-playlist", "--no-warnings", "--newline", "--progress", "--no-simulate", "--continue", "--no-mtime", "--windows-filenames"])
         .args(["--retries", "10", "--fragment-retries", "10", "--socket-timeout"])
         .arg(job.net.timeout_secs.max(5).to_string())
@@ -683,6 +766,15 @@ async fn verify(tools: &MediaTools, path: &Path, choice: MediaChoice) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cookies_for_yt_dlp() {
+        let u = url::Url::parse("https://www.instagram.com/reel/abc/").unwrap();
+        let f = netscape_cookies(&u, "sessionid=a%3Ab; csrftoken=x ; bad\tname=1; =v", 100);
+        assert_eq!(f, "# Netscape HTTP Cookie File\n.instagram.com\tTRUE\t/\tTRUE\t86500\tsessionid\ta%3Ab\n.instagram.com\tTRUE\t/\tTRUE\t86500\tcsrftoken\tx\n");
+        assert!(last_error("ERROR: [Instagram] abc: Requested content is not available, rate-limit reached or login required. Use --cookies").starts_with("This site needs you to be signed in"));
+        assert_eq!(last_error("ERROR: Unsupported URL: https://x"), "Unsupported URL: https://x");
+    }
 
     #[test]
     fn bundled_tools_are_preferred() {

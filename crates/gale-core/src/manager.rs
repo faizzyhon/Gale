@@ -63,6 +63,8 @@ pub struct Manager {
     running: Mutex<HashMap<i64, CancellationToken>>,
     hf_token: Mutex<Option<String>>,
     headers: Mutex<HashMap<i64, RequestHeaders>>,
+    /// Browser cookies for video pages the extension sent (page address -> headers), memory only.
+    page_headers: Mutex<HashMap<String, RequestHeaders>>,
     slots: Arc<Semaphore>,
     pump_lock: tokio::sync::Mutex<()>,
     /// Wakes the background loop to pump queues right away (avoids start→pump→start recursion).
@@ -108,6 +110,7 @@ impl Manager {
             events,
             running: Mutex::new(HashMap::new()),
             headers: Mutex::new(HashMap::new()),
+            page_headers: Mutex::new(HashMap::new()),
             hf_token: Mutex::new(None),
             slots: Arc::new(Semaphore::new(max_simultaneous.max(1))),
             pump_lock: tokio::sync::Mutex::new(()),
@@ -169,7 +172,17 @@ impl Manager {
     /// Metadata and quality options for a video page or stream URL.
     pub async fn extract_media(&self, url: &str) -> Result<MediaInfo> {
         let tools = self.media_tools()?;
-        media::extract(&tools, &validate_url(url)?, &self.media_net()).await
+        let headers = self.page_headers.lock().unwrap().get(url).cloned().unwrap_or_default();
+        media::extract(&tools, &validate_url(url)?, &self.media_net(), &headers, &std::env::temp_dir().join("gale-media")).await
+    }
+
+    /// Cookies and user agent the browser sent with a video page, used when that page is read or downloaded.
+    pub fn remember_page_headers(&self, url: &str, headers: RequestHeaders) {
+        let mut m = self.page_headers.lock().unwrap();
+        if m.len() >= 50 {
+            m.clear(); // shortcut: drops all at 50 pages instead of the oldest; fine for a browsing session
+        }
+        m.insert(url.to_string(), headers);
     }
 
     /// New default for downloads added from now on.
@@ -309,8 +322,12 @@ impl Manager {
         if let Some(q) = opts.queue_id {
             self.db.enqueue(q, id).await?;
         }
-        if !opts.headers.0.is_empty() {
-            self.headers.lock().unwrap().insert(id, opts.headers);
+        let headers = match (opts.headers.0.is_empty(), opts.media.is_some()) {
+            (true, true) => self.page_headers.lock().unwrap().get(&opts.url).cloned().unwrap_or_default(),
+            _ => opts.headers,
+        };
+        if !headers.0.is_empty() {
+            self.headers.lock().unwrap().insert(id, headers);
         }
         self.notify(id).await;
         if opts.start {
@@ -532,8 +549,10 @@ impl Manager {
             sink.progress(id, &Tick { written: p.downloaded, total: p.total, bytes_per_sec: p.bytes_per_sec, active_connections: 0, segments: vec![], stage: Some(p.stage) });
             let _ = tx.send(Some((p.downloaded, p.total)));
         };
+        let url = validate_url(&d.url)?;
         let job = MediaJob {
-            url: validate_url(&d.url)?,
+            headers: self.headers_for(id, &url),
+            url,
             choice,
             save_dir,
             work_dir,

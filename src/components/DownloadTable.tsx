@@ -1,5 +1,16 @@
 import {
+  AppWindow,
+  Archive,
+  Check,
   ClipboardCopy,
+  File,
+  FileText,
+  Film,
+  Image,
+  LayoutList,
+  Magnet,
+  Music,
+  Table2,
   ExternalLink,
   FolderOpen,
   Info,
@@ -61,6 +72,31 @@ export function DownloadTable({ rows, onProperties, onRemove }: Props) {
   const [refreshing, setRefreshing] = useState<Download | null>(null);
   const closeRefresh = useCallback(() => setRefreshing(null), []);
   const sel = rows.find((r) => r.id === selected) ?? null;
+  const [table, setTable] = useState(() => {
+    try {
+      return localStorage.getItem("gale.listView") === "table";
+    } catch {
+      return false;
+    }
+  });
+  const toggleView = () => {
+    setTable(!table);
+    try {
+      localStorage.setItem("gale.listView", table ? "list" : "table");
+    } catch {
+      /* the choice just isn't remembered */
+    }
+  };
+  const rowProps = (d: Download) => ({
+    onClick: () => setSelected(d.id),
+    onDoubleClick: () => (d.status === "completed" ? act.open(d) : onProperties(d)),
+    onContextMenu: (e: React.MouseEvent) => {
+      e.preventDefault();
+      setSelected(d.id);
+      setMenu({ x: e.clientX, y: e.clientY, d });
+    },
+    "aria-selected": d.id === selected,
+  });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -88,14 +124,75 @@ export function DownloadTable({ rows, onProperties, onRemove }: Props) {
         <RowAction icon={ExternalLink} label="Open" disabled={sel?.status !== "completed"} onClick={() => sel && act.open(sel)} />
         <RowAction icon={FolderOpen} label="Show in folder" disabled={!sel} onClick={() => sel && act.reveal(sel)} />
         <RowAction icon={Info} label="Properties" disabled={!sel} onClick={() => sel && onProperties(sel)} />
+        <div className="flex-1" />
+        <RowAction icon={table ? LayoutList : Table2} label={table ? "Simple list" : "Detailed table"} onClick={toggleView} />
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto">
         {rows.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-1 text-fg-3">
+          <motion.div
+            className="flex h-full flex-col items-center justify-center gap-2 text-fg-3"
+            initial={{ opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+          >
             <p className="text-[14px] text-fg-2">Nothing here yet</p>
-            <p className="text-[12px]">Use Add URL to start a download.</p>
-          </div>
+            <p className="max-w-sm text-center text-[12px]">Press Ctrl+V to paste a link: a file, a video page (YouTube, Instagram, TikTok and more) or a magnet link.</p>
+          </motion.div>
+        ) : !table ? (
+          <ul className="text-[13px]">
+            <AnimatePresence initial={false}>
+              {rows.map((d) => {
+                const l = live[d.id];
+                const frac = d.totalBytes ? d.downloadedBytes / d.totalBytes : d.status === "completed" ? 1 : null;
+                const done = d.status === "completed";
+                return (
+                  <motion.li
+                    layout="position"
+                    key={d.id}
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, x: 12, transition: { duration: 0.15 } }}
+                    transition={{ duration: 0.2, ease: "easeOut" }}
+                    {...rowProps(d)}
+                    className={`group flex h-16 cursor-default items-center gap-3 border-b border-line px-4 transition-colors ${d.id === selected ? "bg-accent/10" : "hover:bg-hover"}`}
+                  >
+                    <KindIcon d={d} />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-medium" title={d.fileName}>
+                        {d.fileName}
+                      </div>
+                      {!done && (
+                        <div className="mt-1.5 max-w-[520px]">
+                          <ProgressBar value={frac} status={d.status} height={3} />
+                        </div>
+                      )}
+                      <div className={`tabular mt-1 truncate text-[12px] ${d.status === "failed" ? "text-bad" : "text-fg-2"}`} title={d.errorMessage ?? undefined}>
+                        {meta(d, l)}
+                      </div>
+                    </div>
+                    <div className="flex w-32 shrink-0 items-center justify-end gap-1">
+                      {canPause(d) && <IconBtn icon={Pause} label="Pause" onClick={() => act.pause(d)} />}
+                      {canResume(d) && <IconBtn icon={Play} label="Resume" onClick={() => act.resume(d)} />}
+                      {done && <IconBtn icon={FolderOpen} label="Show in folder" onClick={() => act.reveal(d)} />}
+                      <AnimatePresence mode="wait" initial={false}>
+                        <motion.span
+                          key={done ? "done" : "pct"}
+                          className="tabular w-11 text-right text-[12px] text-fg-2"
+                          initial={{ opacity: 0, scale: 0.6 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0 }}
+                          transition={{ type: "spring", stiffness: 420, damping: 22 }}
+                        >
+                          {done ? <Check size={16} className="ml-auto text-ok" aria-label="Completed" /> : frac != null ? `${Math.floor(frac * 100)}%` : ""}
+                        </motion.span>
+                      </AnimatePresence>
+                    </div>
+                  </motion.li>
+                );
+              })}
+            </AnimatePresence>
+          </ul>
         ) : (
           <table className="w-full min-w-[1180px] border-collapse text-left">
             <thead className="sticky top-0 z-10 bg-app text-[12px] text-fg-2">
@@ -121,14 +218,7 @@ export function DownloadTable({ rows, onProperties, onRemove }: Props) {
                     exit={{ opacity: 0, x: 12, transition: { duration: 0.15 } }}
                     transition={{ duration: 0.2, ease: "easeOut" }}
                     key={d.id}
-                    onClick={() => setSelected(d.id)}
-                    onDoubleClick={() => (d.status === "completed" ? act.open(d) : onProperties(d))}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      setSelected(d.id);
-                      setMenu({ x: e.clientX, y: e.clientY, d });
-                    }}
-                    aria-selected={isSel}
+                    {...rowProps(d)}
                     className={`h-10 border-b border-line text-[13px] ${isSel ? "bg-accent/10" : "hover:bg-hover"}`}
                   >
                     <td className="max-w-[300px] truncate px-3" title={d.fileName}>
@@ -153,12 +243,7 @@ export function DownloadTable({ rows, onProperties, onRemove }: Props) {
                     <td className="tabular px-3 text-fg-2">{d.kind === "torrent" && d.status === "downloading" ? (l?.activeConnections ?? 0) : d.kind !== "http" ? "—" : d.status === "downloading" ? `${l?.activeConnections ?? 0}/${d.connections}` : d.connections}</td>
                     <td className="px-3 whitespace-nowrap">
                       <span className={d.status === "failed" ? "text-bad" : d.status === "completed" ? "text-ok" : ""} title={d.errorMessage ?? undefined}>
-                        {/* All bytes on disk but not yet marked complete = size/checksum check + rename in progress */}
-                        {d.status === "downloading" && l?.stage
-                          ? STAGE_LABEL[l.stage]
-                          : d.status === "downloading" && d.kind === "http" && d.totalBytes != null && d.downloadedBytes >= d.totalBytes && !l?.activeConnections
-                            ? "Verifying"
-                            : STATUS_LABEL[d.status]}
+                        {statusText(d, l)}
                       </span>
                     </td>
                     <td className="px-3 whitespace-nowrap text-fg-2">{date(d.createdAt)}</td>
@@ -177,6 +262,68 @@ export function DownloadTable({ rows, onProperties, onRemove }: Props) {
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} onProperties={onProperties} onRemove={onRemove} onRefresh={setRefreshing} />}
       <RefreshDialog download={refreshing} onClose={closeRefresh} />
     </div>
+  );
+}
+
+function statusText(d: Download, l: { stage?: string | null; activeConnections?: number } | undefined) {
+  if (d.status === "downloading" && l?.stage) return STAGE_LABEL[l.stage] ?? STATUS_LABEL.downloading;
+  // All bytes on disk but not yet marked complete = size/checksum check + rename in progress
+  if (d.status === "downloading" && d.kind === "http" && d.totalBytes != null && d.downloadedBytes >= d.totalBytes && !l?.activeConnections) return "Verifying";
+  return STATUS_LABEL[d.status];
+}
+
+/** One line under the name: what is happening, in plain words. */
+function meta(d: Download, l: { bytesPerSec: number; stage?: string | null; activeConnections?: number } | undefined) {
+  const kind = d.kind === "http" ? "" : KIND_LABEL[d.kind];
+  const of = d.totalBytes ? `${bytes(d.downloadedBytes)} of ${bytes(d.totalBytes)}` : bytes(d.downloadedBytes);
+  switch (d.status) {
+    case "completed":
+      return [kind, bytes(d.totalBytes ?? d.downloadedBytes), date(d.completedAt)].filter(Boolean).join(" · ");
+    case "failed":
+      return d.errorMessage ?? "Failed";
+    case "downloading": {
+      const left = d.totalBytes != null ? eta(d.totalBytes - d.downloadedBytes, l?.bytesPerSec) : "";
+      return [statusText(d, l), of, speed(l?.bytesPerSec), left && left !== "—" ? `${left} left` : ""].filter((x) => x && x !== "—").join(" · ");
+    }
+    default:
+      return [statusText(d, l), d.downloadedBytes ? of : "", kind].filter(Boolean).join(" · ");
+  }
+}
+
+const EXT_ICON: [RegExp, LucideIcon][] = [
+  [/^(mp4|mkv|webm|avi|mov|wmv|flv|m4v|ts)$/, Film],
+  [/^(mp3|m4a|flac|wav|ogg|opus|aac|wma)$/, Music],
+  [/^(zip|rar|7z|tar|gz|xz|bz2|zst|iso)$/, Archive],
+  [/^(exe|msi|msix|appx|dmg|pkg|deb|rpm|apk|appimage)$/, AppWindow],
+  [/^(pdf|docx?|xlsx?|pptx?|txt|epub|csv|odt)$/, FileText],
+  [/^(jpe?g|png|gif|webp|svg|bmp|heic|avif)$/, Image],
+];
+
+function KindIcon({ d }: { d: Download }) {
+  const ext = d.fileName.split(".").pop()?.toLowerCase() ?? "";
+  const Icon =
+    d.kind === "torrent" ? Magnet : d.kind === "audio" ? Music : d.kind !== "http" ? Film : (EXT_ICON.find(([re]) => re.test(ext))?.[1] ?? File);
+  const tone = d.status === "failed" ? "text-bad bg-bad/10" : d.status === "completed" ? "text-ok bg-ok/10" : "text-accent bg-accent/10";
+  return (
+    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-ctl)] transition-colors duration-300 ${tone}`}>
+      <Icon size={17} strokeWidth={1.75} aria-hidden />
+    </span>
+  );
+}
+
+function IconBtn({ icon: Icon, label, onClick }: { icon: LucideIcon; label: string; onClick: () => void }) {
+  return (
+    <button
+      title={label}
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-ctl)] text-fg-2 opacity-0 transition-opacity group-hover:opacity-100 group-aria-selected:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100"
+    >
+      <Icon size={15} strokeWidth={1.75} />
+    </button>
   );
 }
 

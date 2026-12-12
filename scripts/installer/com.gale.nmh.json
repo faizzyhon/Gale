@@ -3,5 +3,9 @@
   "description": "Gale Download Manager",
   "path": "gale-nmh.exe",
   "type": "stdio",
-  "allowed_origins": ["chrome-extension://abiednbonckeaneafpemajipbefdfblo/"]
+  "allowed_origins": [
+    "chrome-extension://abiednbonckeaneafpemajipbefdfblo/",
+    "chrome-extension://kfmdfhbfgkbndoaobbmedccdddjjgmm/",
+    "chrome-extension://ceppobmdeogcddiobcekmjkdeliihbag/"
+  ]
 }

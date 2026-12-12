@@ -26,9 +26,11 @@ async function render() {
   $("dot").classList.toggle("on", ping.ok);
   $("status").textContent = ping.ok
     ? `Connected · v${ping.result?.version ?? "?"}`
-    : ping.error?.code === "host_unavailable"
-      ? "Gale is not installed"
-      : "Gale is not running";
+    : /forbidden/i.test(ping.error?.message ?? "")
+      ? "Update Gale: this version of the app doesn't accept this extension"
+      : ping.error?.code === "host_unavailable"
+        ? "Gale not found. Install Gale, or start it once"
+        : "Gale is not running";
 
   const ul = $("recent");
   const r = ping.ok ? await send<Recent[]>({ type: "recent" }) : null;

@@ -142,12 +142,18 @@ const VIDEO_PAGES: [RegExp, RegExp][] = [
   [/(^|\.)dailymotion\.com$/, /^\/video\//],
   [/(^|\.)twitch\.tv$/, /^\/(videos\/\d+|\w+\/clip\/)/],
   [/(^|\.)facebook\.com$/, /\/(videos|reel)\/|^\/watch/],
-  [/(^|\.)instagram\.com$/, /^\/(reel|p)\//],
+  [/(^|\.)instagram\.com$/, /^\/(reels?|p|tv|stories)\//],
   [/(^|\.)tiktok\.com$/, /\/video\/\d+/],
   [/(^|\.)(x|twitter)\.com$/, /\/status\/\d+/],
   [/(^|\.)reddit\.com$/, /\/comments\//],
   [/(^|\.)bilibili\.com$/, /^\/video\//],
   [/(^|\.)rumble\.com$/, /^\/v[\w-]+/],
+  [/(^|\.)threads\.(net|com)$/, /\/post\//],
+  [/(^|\.)pinterest\.[a-z.]+$/, /^\/pin\//],
+  [/(^|\.)snapchat\.com$/, /^\/(spotlight|t)\//],
+  [/(^|\.)streamable\.com$/, /^\/\w+/],
+  [/(^|\.)linkedin\.com$/, /^\/(posts|feed\/update)\//],
+  [/^fb\.watch$/, /^\/\w+/],
 ];
 
 export function videoPageKind(url: string): "video" | "site" | "other" {

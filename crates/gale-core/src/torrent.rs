@@ -55,17 +55,37 @@ pub fn session_root() -> PathBuf {
     std::env::temp_dir().join("gale-torrent")
 }
 
+/// Public trackers added to every torrent, as most torrent clients offer. Magnet links often list few or
+/// dead trackers, and DHT alone finds peers slowly.
+const EXTRA_TRACKERS: &[&str] = &[
+    "udp://tracker.opentrackr.org:1337/announce",
+    "udp://open.stealth.si:80/announce",
+    "udp://tracker.torrent.eu.org:451/announce",
+    "udp://exodus.desync.com:6969/announce",
+    "udp://open.demonii.com:1337/announce",
+    "udp://tracker.dler.org:6969/announce",
+    "https://tracker.tamersunion.org:443/announce",
+];
+
 pub async fn new_session() -> Result<Arc<Session>> {
+    // A saved DHT routing table lets the next start find peers in seconds instead of a minute or more.
+    let dht_file = crate::ipc::app_local_dir().map(|d| d.join("dht.json"));
     let opts = |ipv4_only: bool| SessionOptions {
-        // DHT finds peers for magnet links without trackers. Its routing table is not saved.
-        dht: Some(librqbit::DhtSessionConfig { persistence: None, ..Default::default() }),
+        dht: Some(librqbit::DhtSessionConfig {
+            persistence: dht_file.clone().map(|f| librqbit::dht::DhtPersistenceConfig { config_filename: Some(f), ..Default::default() }),
+            ..Default::default()
+        }),
         persistence: None,
         fastresume: false,
         listen: Some(librqbit::ListenerOptions {
             listen_addr: if ipv4_only { (std::net::Ipv4Addr::UNSPECIFIED, 0).into() } else { (std::net::Ipv6Addr::UNSPECIFIED, 0).into() },
             ipv4_only,
+            // Peers can connect to us through the router, so far more peers are reachable.
+            enable_upnp_port_forwarding: true,
             ..Default::default()
         }),
+        trackers: EXTRA_TRACKERS.iter().filter_map(|t| url::Url::parse(t).ok()).collect(),
+        peer_limit: Some(200),
         ipv4_only,
         ..Default::default()
     };

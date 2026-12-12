@@ -41,8 +41,12 @@ pub fn write_run_entry() {
 
 /// Browser registry keys for the native messaging host. The per-user (HKCU) keys win over the all-users ones.
 #[cfg_attr(not(windows), allow(dead_code))]
-pub const NATIVE_HOST_KEYS: [&str; 2] =
-    [r"Software\Google\Chrome\NativeMessagingHosts\com.gale.nmh", r"Software\Microsoft\Edge\NativeMessagingHosts\com.gale.nmh"];
+pub const NATIVE_HOST_KEYS: [&str; 4] = [
+    r"Software\Google\Chrome\NativeMessagingHosts\com.gale.nmh",
+    r"Software\Microsoft\Edge\NativeMessagingHosts\com.gale.nmh",
+    r"Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\com.gale.nmh",
+    r"Software\Chromium\NativeMessagingHosts\com.gale.nmh",
+];
 /// Firefox reads its own key and a manifest that names the add-on id instead of an origin.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub const FIREFOX_HOST_KEY: &str = r"Software\Mozilla\NativeMessagingHosts\com.gale.nmh";

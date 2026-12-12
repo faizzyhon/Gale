@@ -348,7 +348,21 @@ pub fn run() {
             let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf()));
             let user_tools = handle.path().app_local_data_dir().ok().map(|d| d.join("tools"));
             match gale_core::media::MediaTools::locate(exe_dir.as_deref(), user_tools.as_deref()) {
-                Ok(t) => manager.set_media_tools(Some(t)),
+                Ok(t) => {
+                    // Sites change every week and an old yt-dlp is the usual reason a video fails: update it
+                    // quietly when the copy in use is more than 3 days old (yt-dlp checks its own download).
+                    let age = std::fs::metadata(&t.ytdlp).and_then(|m| m.modified()).ok().and_then(|m| m.elapsed().ok());
+                    if let (Some(dir), true) = (user_tools.clone(), age.is_none_or(|a| a > std::time::Duration::from_secs(3 * 86_400))) {
+                        let (m, t) = (manager.clone(), t.clone());
+                        tauri::async_runtime::spawn(async move {
+                            match t.update_ytdlp(&dir).await {
+                                Ok((_, path)) => m.set_media_tools(Some(gale_core::media::MediaTools { ytdlp: path, ..t })),
+                                Err(e) => tracing::info!(error = %e, "yt-dlp update skipped"),
+                            }
+                        });
+                    }
+                    manager.set_media_tools(Some(t));
+                }
                 Err(e) => {
                     tracing::warn!(error = %e, "video downloads unavailable");
                     // Linux/macOS: yt-dlp is not bundled; fetch it once in the background (FFmpeg comes from the system).

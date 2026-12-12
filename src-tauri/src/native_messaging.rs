@@ -22,11 +22,28 @@ pub fn headers_for(p: &AddPayload) -> RequestHeaders {
     RequestHeaders(h)
 }
 
+fn page_headers(cookies: Option<String>, user_agent: Option<String>) -> RequestHeaders {
+    let mut h = Vec::new();
+    if let Some(c) = cookies.filter(|c| !c.is_empty()) {
+        h.push(("Cookie".into(), c));
+    }
+    if let Some(ua) = user_agent.filter(|u| !u.is_empty()) {
+        h.push(("User-Agent".into(), ua));
+    }
+    RequestHeaders(h)
+}
+
 pub async fn handle(app: AppHandle, env: Envelope) -> Response {
     let st = app.state::<AppState>();
     let id = env.request.id.clone();
     let settings = st.settings();
     let db = st.manager.db();
+    if let Command::AddMedia(m) | Command::ProbeMedia(m) = &env.request.command {
+        // Kept for this page only, so reading and downloading it uses the visitor's sign-in.
+        if m.cookies.is_some() || m.user_agent.is_some() {
+            st.manager.remember_page_headers(&m.url, page_headers(m.cookies.clone(), m.user_agent.clone()));
+        }
+    }
     match env.request.command {
         Command::Ping => Response::ok(&id, json!({ "version": env!("CARGO_PKG_VERSION"), "enabled": settings.browser_enabled })),
         Command::GetRules => Response::ok(
@@ -127,6 +144,7 @@ pub async fn handle(app: AppHandle, env: Envelope) -> Response {
                 save_dir: settings.download_dir.clone(),
                 start: true,
                 source: Some("browser".into()),
+                headers: page_headers(m.cookies, m.user_agent),
                 media: Some(gale_core::manager::MediaRequest { choice: m.choice, kind: m.kind, title: m.title, expected_bytes: m.estimated_size }),
                 ..Default::default()
             };

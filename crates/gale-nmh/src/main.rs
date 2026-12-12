@@ -8,8 +8,14 @@ use std::time::Duration;
 use gale_core::ipc::{self, Stream};
 use gale_core::protocol::{read_frame, write_frame, Command, Envelope, Request, Response};
 
-/// Derived from browser-extension/manifest.json "key"; see browser-extension/keys/extension-id.txt.
-const ALLOWED_ORIGINS: &[&str] = &["chrome-extension://abiednbonckeaneafpemajipbefdfblo/", FIREFOX_ID];
+/// The unpacked build (id from browser-extension/manifest.json "key", see keys/extension-id.txt), the Chrome Web
+/// Store build (the store assigns its own id), the .crx package (signed with keys/crx-key.pem) and the Firefox add-on.
+const ALLOWED_ORIGINS: &[&str] = &[
+    "chrome-extension://abiednbonckeaneafpemajipbefdfblo/",
+    "chrome-extension://kfmdfhbfgkbndoaobbmedccdddjjgmm/",
+    "chrome-extension://ceppobmdeogcddiobcekmjkdeliihbag/",
+    FIREFOX_ID,
+];
 /// Gale's Firefox add-on (browser_specific_settings.gecko.id).
 const FIREFOX_ID: &str = "gale@faizzyhon.com";
 

@@ -118,6 +118,8 @@ async fn run(t: &MediaTools, u: url::Url, choice: MediaChoice, dir: &Path) -> ga
         net: MediaNet { timeout_secs: 20, ..Default::default() },
         // yt-dlp must accept these on every kind of source (no subtitles or chapters there is fine).
         extras: media::MediaExtras { subtitles: true, chapters: true, sponsorblock: false },
+        // Browser sign-in goes to yt-dlp as a cookie file: it must accept it on every source.
+        headers: gale_core::engine::RequestHeaders(vec![("Cookie".into(), "a=1; b=2".into()), ("User-Agent".into(), "GaleTest/1".into())]),
     };
     let stages = Arc::new(std::sync::Mutex::new(Vec::<&'static str>::new()));
     let s2 = stages.clone();
@@ -158,7 +160,7 @@ async fn height(p: &Path) -> u32 {
 async fn hls_360_720_1080() {
     let t = need_tools!();
     let addr = server().await;
-    let info = media::extract(&t, &url(addr, "hls/master.m3u8"), &MediaNet::default()).await.unwrap();
+    let info = media::extract(&t, &url(addr, "hls/master.m3u8"), &MediaNet::default(), &Default::default(), &std::env::temp_dir()).await.unwrap();
     let labels: Vec<_> = info.options.iter().map(|o| o.label.as_str()).collect();
     assert_eq!(&labels[..3], ["1080p", "720p", "360p"], "{labels:?}");
     assert!(info.options[..3].iter().all(|o| o.kind == "hls"));
@@ -176,7 +178,7 @@ async fn hls_360_720_1080() {
 async fn dash_separate_audio_and_video_are_merged_to_mp4() {
     let t = need_tools!();
     let addr = server().await;
-    let info = media::extract(&t, &url(addr, "dash/manifest.mpd"), &MediaNet::default()).await.unwrap();
+    let info = media::extract(&t, &url(addr, "dash/manifest.mpd"), &MediaNet::default(), &Default::default(), &std::env::temp_dir()).await.unwrap();
     let v = &info.options[0];
     assert_eq!((v.label.as_str(), v.kind.as_str()), ("720p", "dash"));
     assert!(v.detail.contains("merged"), "{}", v.detail);
@@ -203,7 +205,7 @@ async fn audio_only_mp3_and_original() {
 async fn failed_extraction_reports_the_reason() {
     let t = need_tools!();
     let addr = server().await;
-    let e = media::extract(&t, &url(addr, "missing/nothing.m3u8"), &MediaNet::default()).await.unwrap_err();
+    let e = media::extract(&t, &url(addr, "missing/nothing.m3u8"), &MediaNet::default(), &Default::default(), &std::env::temp_dir()).await.unwrap_err();
     assert_eq!(e.code(), "media");
     assert!(e.to_string().contains("404"), "{e}");
 }
@@ -335,7 +337,7 @@ async fn real_youtube_extraction() {
     }
     let t = need_tools!();
     // "Me at the zoo", the first YouTube upload: public and short.
-    let info = media::extract(&t, &"https://www.youtube.com/watch?v=jNQXAC9IVRw".parse().unwrap(), &MediaNet { timeout_secs: 30, ..Default::default() }).await.unwrap();
+    let info = media::extract(&t, &"https://www.youtube.com/watch?v=jNQXAC9IVRw".parse().unwrap(), &MediaNet { timeout_secs: 30, ..Default::default() }, &Default::default(), &std::env::temp_dir()).await.unwrap();
     assert_eq!(info.extractor, "youtube");
     let labels: Vec<_> = info.options.iter().map(|o| o.label.clone()).collect();
     assert!(labels.contains(&"240p".to_string()) && labels.contains(&"Audio only (MP3)".to_string()), "{labels:?}");

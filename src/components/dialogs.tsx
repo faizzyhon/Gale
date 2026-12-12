@@ -29,7 +29,11 @@ function FolderInput({ value, onChange }: { value: string; onChange: (v: string)
 }
 
 /** Page URLs on video sites need the media pipeline, not a plain file download. */
-const VIDEO_PAGE = /^https?:\/\/([^/]+\.)?(youtube\.com|youtu\.be|vimeo\.com|dailymotion\.com|twitch\.tv|facebook\.com|instagram\.com|tiktok\.com|x\.com|twitter\.com)\//i;
+// Sites yt-dlp reads (it knows over 1,800; these are the ones people paste most). Any other page address without a
+// file name is offered as a possible video page too.
+export const VIDEO_PAGE =
+  /^https?:\/\/([^/]+\.)?(youtube\.com|youtu\.be|vimeo\.com|dailymotion\.com|twitch\.tv|facebook\.com|fb\.watch|instagram\.com|tiktok\.com|x\.com|twitter\.com|reddit\.com|redd\.it|threads\.(net|com)|pinterest\.[a-z.]+|pin\.it|snapchat\.com|linkedin\.com|bilibili\.com|soundcloud\.com|rumble\.com|streamable\.com|imgur\.com|tumblr\.com|vk\.com|ok\.ru|bandcamp\.com|mixcloud\.com|kick\.com|9gag\.com|ted\.com|odysee\.com|bitchute\.com|likee\.video|nicovideo\.jp)\//i;
+const PAGE_URL = (u: string) => /^https?:\/\/[^/]+(\/[^?#]*)?([?#].*)?$/i.test(u) && !/\.[a-z0-9]{2,5}$/i.test(lastSegment(u));
 const STREAM_URL = /\.(m3u8|mpd)(\?|$)/i;
 
 /** "Remember this folder for Video": the next download of that type starts in this folder. */
@@ -82,7 +86,10 @@ export function AddUrlDialog({ open, onClose, initial, onVideo }: { open: boolea
   const category = url.trim() ? categorize(categories, name || lastSegment(url.trim()))?.name : undefined;
 
   const shaValid = sha === "" || /^[0-9a-fA-F]{64}$/.test(sha.trim());
+  const videoSite = !!onVideo && (VIDEO_PAGE.test(url.trim()) || STREAM_URL.test(url.trim()));
   const submit = async (start: boolean) => {
+    // A video site's page address is an HTML page, not the video: pick the quality instead.
+    if (videoSite) return onVideo!(url.trim());
     setBusy(true);
     setError(null);
     try {
@@ -116,7 +123,7 @@ export function AddUrlDialog({ open, onClose, initial, onVideo }: { open: boolea
             Add paused
           </Button>
           <Button variant="accent" onClick={() => submit(true)} disabled={busy || !url || !dir.trim() || !shaValid}>
-            {queueId === "" ? "Start download" : "Add to queue"}
+            {videoSite ? "Choose video quality" : queueId === "" ? "Start download" : "Add to queue"}
           </Button>
         </>
       }
@@ -146,42 +153,48 @@ export function AddUrlDialog({ open, onClose, initial, onVideo }: { open: boolea
         <Field label="Save to">
           <FolderInput value={dir} onChange={setDir} />
         </Field>
-        <RememberFolder category={category} checked={remember} onChange={setRemember} />
-        <div className="grid grid-cols-[1fr_120px] gap-3">
-          <Field label="File name" hint="Leave empty to use the server's name">
-            <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} spellCheck={false} />
-          </Field>
-          <Field label="Connections">
-            <select className={inputCls} value={conn} onChange={(e) => setConn(Number(e.target.value))}>
-              {CONNECTIONS.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </Field>
-        </div>
-        <Field label="Queue">
-          <select className={inputCls} value={queueId} onChange={(e) => setQueueId(e.target.value === "" ? "" : Number(e.target.value))}>
-            <option value="">None — start now</option>
-            {queues.map((q) => (
-              <option key={q.id} value={q.id}>
-                {q.name} ({q.state})
-              </option>
-            ))}
-          </select>
+        {!videoSite && <RememberFolder category={category} checked={remember} onChange={setRemember} />}
+        <Field label="File name" hint="Leave empty to use the server's name">
+          <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} spellCheck={false} />
         </Field>
-        <Field label="SHA-256 (optional)" hint={shaValid ? "The file is only marked complete if it matches" : "Must be 64 hexadecimal characters"}>
-          <input className={`${inputCls} font-mono text-[12px]`} value={sha} onChange={(e) => setSha(e.target.value)} spellCheck={false} />
-        </Field>
-        {onVideo && (VIDEO_PAGE.test(url.trim()) || STREAM_URL.test(url.trim())) && (
+        {!videoSite && onVideo && PAGE_URL(url.trim()) && (
           <p className="rounded-[var(--radius-ctl)] border border-line bg-surface p-3 text-[12px]">
-            This looks like a video page or stream.{" "}
+            This address is a web page, not a file. If it has a video on it,{" "}
             <button type="button" className="font-medium text-accent underline" onClick={() => onVideo(url.trim())}>
-              Choose a quality and download it as video
+              download the video instead
             </button>
+            .
           </p>
         )}
+        <details className="group rounded-[var(--radius-ctl)] border border-line px-3 py-2 text-[13px]">
+          <summary className="cursor-pointer text-fg-2 select-none">More options: connections, queue, checksum</summary>
+          <div className="mt-3 flex flex-col gap-4">
+            <div className="grid grid-cols-[120px_1fr] gap-3">
+              <Field label="Connections">
+                <select className={inputCls} value={conn} onChange={(e) => setConn(Number(e.target.value))}>
+                  {CONNECTIONS.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Queue">
+                <select className={inputCls} value={queueId} onChange={(e) => setQueueId(e.target.value === "" ? "" : Number(e.target.value))}>
+                  <option value="">None — start now</option>
+                  {queues.map((q) => (
+                    <option key={q.id} value={q.id}>
+                      {q.name} ({q.state})
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <Field label="SHA-256 (optional)" hint={shaValid ? "The file is only marked complete if it matches" : "Must be 64 hexadecimal characters"}>
+              <input className={`${inputCls} font-mono text-[12px]`} value={sha} onChange={(e) => setSha(e.target.value)} spellCheck={false} />
+            </Field>
+          </div>
+        </details>
         {error && (
           <p role="alert" className="text-[12px] text-bad">
             {error}
